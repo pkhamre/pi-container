@@ -19,7 +19,7 @@ RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_prox
 COPY custom-ca.crt /tmp/custom-ca.crt
 RUN cat /tmp/custom-ca.crt >> /etc/ssl/certs/ca-certificates.crt && rm /tmp/custom-ca.crt
 
-ARG NODE_MAJOR=24
+ARG NODE_MAJOR=26
 RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_proxy:-${HTTPS_PROXY:-}}" no_proxy="${no_proxy:-${NO_PROXY:-}}"; \
     mkdir -p /etc/apt/keyrings && \
     curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o /tmp/nodesource-repo.gpg.key && \
@@ -30,8 +30,8 @@ RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_prox
     apt-get update && apt-get install --no-install-recommends -y nodejs && \
     rm -rf /var/lib/apt/lists/*
 
-ARG NPM_VERSION=12.2.3
-ARG PI_VERSION=1.6.0
+ARG NPM_VERSION=latest
+ARG PI_VERSION=1.6.1
 RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_proxy:-${HTTPS_PROXY:-}}" no_proxy="${no_proxy:-${NO_PROXY:-}}"; \
     npm install --global --no-audit --no-fund npm@"${NPM_VERSION}" \
       @earendil-works/pi-coding-agent@"${PI_VERSION}" \
