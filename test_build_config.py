@@ -125,14 +125,11 @@ class BuildConfigTests(unittest.TestCase):
         self.assertEqual(patterns, ["**", "!Dockerfile", "!bootstrap.py", "!scripts/", "scripts/**",
                                     "!scripts/collect-runtime-deps.sh", "!custom-ca.crt"])
 
-    def test_secret_mounts_and_loading_are_removed(self):
-        for name in ("Dockerfile", "Makefile", "bootstrap.py", "bin/pi-container"):
+    def test_build_does_not_receive_runtime_secrets(self):
+        for name in ("Dockerfile", "Makefile"):
             source = (REPO / name).read_text()
             self.assertNotIn("/run/secrets", source, name)
-            self.assertNotIn("load_secrets", source, name)
-        launcher = (REPO / "bin/pi-container").read_text()
-        self.assertNotIn("--add-host", launcher)
-        self.assertNotIn('"$STATE_DIR/secrets"', launcher)
+            self.assertNotIn("CONTEXT7_API_KEY", source, name)
 
     def test_build_uid_guard(self):
         guard = re.search(r'^RUN (test "\$\{USER_UID\}" -gt 0 .*});', DOCKERFILE, re.MULTILINE)

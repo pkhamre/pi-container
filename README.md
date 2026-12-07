@@ -94,11 +94,28 @@ Run `/login` inside Pi to authenticate. Authentication persists in the existing
 `~/.pi-container/state` mount. This state contains credentials and must be treated
 as sensitive; commands running inside the container can access it.
 
-The launcher no longer creates or mounts a secrets directory, and bootstrap no
-longer loads credentials from files into environment variables. Existing host
-secret directories are left untouched but are not used. Runtime secret-file CA
-injection is also removed; the optional build-time `custom-ca.crt` input remains.
-Do not put credentials on the command line.
+### Optional Context7 API key
+
+If you use the Context7 extension for Pi (`npm:@upstash/context7-pi`, installed
+separately), save your key in `~/.pi-container/secrets/context7_api_key`. Create
+the directory and file with private permissions:
+
+```sh
+install -d -m 700 "$HOME/.pi-container/secrets"
+(umask 077; touch "$HOME/.pi-container/secrets/context7_api_key")
+chmod 600 "$HOME/.pi-container/secrets/context7_api_key"
+```
+
+Open the file in your editor, paste the key on one line, and save it. Rebuild
+with `make build` and restart `pi-container`. The launcher mounts only this file,
+read-only, and bootstrap sets `CONTEXT7_API_KEY` for Pi. The key is never passed
+on the command line or baked into the image. Pi extensions and other processes
+inside the container can access it.
+
+If the file is absent, startup is unchanged. An unreadable or empty key file
+stops startup. Other secret files are ignored, and this does not change
+`/login`. Runtime secret-file CA injection is not supported; the optional
+build-time `custom-ca.crt` input remains.
 
 ## Security model
 

@@ -153,4 +153,44 @@ grep -F -- "$TEST_DIR/agent/sock:/run/ssh-agent.sock" "$TEST_DIR/ssh-agent-args"
 grep -Fx -- 'SSH_AUTH_SOCK=/run/ssh-agent.sock' "$TEST_DIR/ssh-agent-args"
 grep -Fx -- "$TEST_DIR/home/.ssh/known_hosts:/app/.ssh/known_hosts:ro,Z" "$TEST_DIR/ssh-agent-args"
 
+SECRETS_DIR="$TEST_DIR/home/.pi-container/secrets"
+mkdir -p "$SECRETS_DIR"
+printf '%s\n' 'dummy-context7-key' > "$SECRETS_DIR/context7_api_key"
+printf '%s\n' 'unrelated' > "$SECRETS_DIR/openai_api_key"
+ARGS_FILE="$TEST_DIR/context7-args" HOME="$TEST_DIR/home" PATH="$TEST_DIR/bin:$PATH" \
+  PI_WORKSPACE="$TEST_DIR/workspace" "$ROOT_DIR/bin/pi-container" --version
+[[ "$(grep -F /run/secrets "$TEST_DIR/context7-args")" == \
+  "$SECRETS_DIR/context7_api_key:/run/secrets/context7_api_key:ro,Z" ]] || {
+  echo "launcher must mount exactly the Context7 key file" >&2
+  exit 1
+}
+if grep -Eq 'CONTEXT7_API_KEY|dummy-context7-key' "$TEST_DIR/context7-args"; then
+  echo "launcher must not pass the Context7 key via engine arguments" >&2
+  exit 1
+fi
+
+rm "$SECRETS_DIR/context7_api_key"
+mkdir "$SECRETS_DIR/context7_api_key"
+expect_launcher_failure "Context7 key must be a readable file"
+mv "$SECRETS_DIR/context7_api_key" "$SECRETS_DIR/invalid-directory"
+python3 - "$SECRETS_DIR" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+(root / "context7_api_key").symlink_to(root / "missing")
+PY
+expect_launcher_failure "Context7 key must be a readable file"
+
+for suffix in ':invalid' ',invalid'; do
+  key_home="$TEST_DIR/home$suffix"
+  mkdir -p "$key_home/.pi-container/secrets"
+  printf '%s\n' 'dummy-context7-key' > "$key_home/.pi-container/secrets/context7_api_key"
+  if output="$(ARGS_FILE="$TEST_DIR/rejected-args" HOME="$key_home" PATH="$TEST_DIR/bin:$PATH" \
+    PI_WORKSPACE="$TEST_DIR/workspace" "$ROOT_DIR/bin/pi-container" --version 2>&1)"; then
+    echo "expected Context7 key path with invalid mount delimiters to fail" >&2
+    exit 1
+  fi
+  [[ ! -e "$TEST_DIR/rejected-args" && "$output" == *"Context7 key path must not contain"* ]]
+done
+
 echo "launcher checks passed"

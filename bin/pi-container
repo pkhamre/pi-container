@@ -85,6 +85,14 @@ if [[ -n "$KUBECONFIG_FILE" ]]; then
   ENV_ARGS+=(--env KUBECONFIG=/run/kubeconfig)
 fi
 
+CONTEXT7_ARGS=()
+CONTEXT7_KEY_FILE="$STATE_DIR/secrets/context7_api_key"
+if [[ -e "$CONTEXT7_KEY_FILE" || -L "$CONTEXT7_KEY_FILE" ]]; then
+  [[ -f "$CONTEXT7_KEY_FILE" && -r "$CONTEXT7_KEY_FILE" ]] || { echo "error: Context7 key must be a readable file: $CONTEXT7_KEY_FILE" >&2; exit 2; }
+  [[ "$CONTEXT7_KEY_FILE" != *:* && "$CONTEXT7_KEY_FILE" != *,* ]] || { echo "error: Context7 key path must not contain colons or commas" >&2; exit 2; }
+  CONTEXT7_ARGS+=(-v "$CONTEXT7_KEY_FILE:/run/secrets/context7_api_key:ro,Z")
+fi
+
 USERNS_ARGS=()
 if [[ "$ENGINE" == podman ]]; then
   rootless="$($ENGINE info --format '{{.Host.Security.Rootless}}' 2>/dev/null || true)"
@@ -99,6 +107,6 @@ exec "$ENGINE" run --rm "${RUN_FLAGS[@]}" "${USERNS_ARGS[@]}" \
   --cap-drop=ALL --security-opt=no-new-privileges \
   --memory="$MEMORY_LIMIT" --cpus="$CPU_LIMIT" --pids-limit="$PIDS_LIMIT" --ulimit core=0 \
   "${ENV_ARGS[@]}" "${GIT_ARGS[@]}" "${KUBE_ARGS[@]}" "${SSH_ARGS[@]}" \
-  -v "$STATE_DIR/state:/app/.pi:rw,Z" \
+  "${CONTEXT7_ARGS[@]}" -v "$STATE_DIR/state:/app/.pi:rw,Z" \
   -v "$WORKSPACE:/workspace:rw,Z" \
   pi-container:latest "$@"
