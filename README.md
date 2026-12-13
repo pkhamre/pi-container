@@ -192,3 +192,7 @@ fails, the build stops rather than falling back to the pinned Pi version.
   Bash entry shell or package manager access beyond Pi’s own npm operations.
 - Use `pi --offline --version` or `pi --offline --list-models` to validate
   startup without provider credentials.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
