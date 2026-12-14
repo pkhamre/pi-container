@@ -18,7 +18,6 @@ WORKSPACE="${PI_WORKSPACE:-$(pwd)}"
 MEMORY_LIMIT="${MEMORY_LIMIT:-4g}"
 CPU_LIMIT="${CPU_LIMIT:-4}"
 PIDS_LIMIT="${PIDS_LIMIT:-256}"
-KUBECONFIG_FILE=""
 SSH_AGENT_FORWARD=false
 
 while (($#)); do
@@ -26,7 +25,6 @@ while (($#)); do
     --memory) (($# >= 2)) || { echo "error: --memory requires a value" >&2; exit 2; }; MEMORY_LIMIT=$2; shift 2;;
     --cpus) (($# >= 2)) || { echo "error: --cpus requires a value" >&2; exit 2; }; CPU_LIMIT=$2; shift 2;;
     --pids-limit) (($# >= 2)) || { echo "error: --pids-limit requires a value" >&2; exit 2; }; PIDS_LIMIT=$2; shift 2;;
-    --kubeconfig) (($# >= 2)) && [[ -n "$2" ]] || { echo "error: --kubeconfig requires a file" >&2; exit 2; }; KUBECONFIG_FILE=$2; shift 2;;
     --ssh-agent) SSH_AGENT_FORWARD=true; shift;;
     --host-access) echo "error: --host-access has been removed" >&2; exit 2;;
     *) break;;
@@ -35,11 +33,6 @@ done
 
 [[ "$PIDS_LIMIT" =~ ^[1-9][0-9]*$ ]] || { echo "error: --pids-limit / PIDS_LIMIT must be a positive integer" >&2; exit 2; }
 [[ -d "$WORKSPACE" ]] || { echo "Error: workspace path is not an existing directory: $WORKSPACE" >&2; exit 1; }
-if [[ -n "$KUBECONFIG_FILE" ]]; then
-  [[ -f "$KUBECONFIG_FILE" && -r "$KUBECONFIG_FILE" ]] || { echo "error: kubeconfig must be a readable file: $KUBECONFIG_FILE" >&2; exit 2; }
-  KUBECONFIG_FILE="$(cd "$(dirname "$KUBECONFIG_FILE")" && pwd)/$(basename "$KUBECONFIG_FILE")"
-  [[ "$KUBECONFIG_FILE" != *:* && "$KUBECONFIG_FILE" != *,* ]] || { echo "error: kubeconfig path must not contain colons or commas" >&2; exit 2; }
-fi
 if [[ "$SSH_AGENT_FORWARD" == true ]]; then
   [[ -n "${SSH_AUTH_SOCK:-}" && -S "$SSH_AUTH_SOCK" ]] || { echo "error: --ssh-agent requires SSH_AUTH_SOCK to point to an SSH agent socket" >&2; exit 2; }
   SSH_AUTH_SOCK="$(cd "$(dirname "$SSH_AUTH_SOCK")" && pwd)/$(basename "$SSH_AUTH_SOCK")"
@@ -74,15 +67,10 @@ if [[ -f "$HOME/.config/git/config" ]]; then
   GIT_ARGS+=(-v "$HOME/.config/git/config:/app/.config/git/config:ro,Z")
 fi
 
-KUBE_ARGS=()
 SSH_ARGS=()
 if [[ "$SSH_AGENT_FORWARD" == true ]]; then
   SSH_ARGS+=(-v "$SSH_AUTH_SOCK:/run/ssh-agent.sock" --env SSH_AUTH_SOCK=/run/ssh-agent.sock)
   SSH_ARGS+=(-v "$SSH_KNOWN_HOSTS:/app/.ssh/known_hosts:ro,Z")
-fi
-if [[ -n "$KUBECONFIG_FILE" ]]; then
-  KUBE_ARGS+=(-v "$KUBECONFIG_FILE:/run/kubeconfig:ro,Z")
-  ENV_ARGS+=(--env KUBECONFIG=/run/kubeconfig)
 fi
 
 CONTEXT7_ARGS=()
@@ -106,7 +94,7 @@ exec "$ENGINE" run --rm "${RUN_FLAGS[@]}" "${USERNS_ARGS[@]}" \
   --workdir /workspace --read-only --tmpfs /tmp:exec,size=512m,mode=1777 \
   --cap-drop=ALL --security-opt=no-new-privileges \
   --memory="$MEMORY_LIMIT" --cpus="$CPU_LIMIT" --pids-limit="$PIDS_LIMIT" --ulimit core=0 \
-  "${ENV_ARGS[@]}" "${GIT_ARGS[@]}" "${KUBE_ARGS[@]}" "${SSH_ARGS[@]}" \
+  "${ENV_ARGS[@]}" "${GIT_ARGS[@]}" "${SSH_ARGS[@]}" \
   "${CONTEXT7_ARGS[@]}" -v "$STATE_DIR/state:/app/.pi:rw,Z" \
   -v "$WORKSPACE:/workspace:rw,Z" \
   pi-container:latest "$@"

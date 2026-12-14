@@ -13,7 +13,7 @@ ENV NPM_CONFIG_CAFILE=/etc/ssl/certs/ca-certificates.crt
 
 RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_proxy:-${HTTPS_PROXY:-}}" no_proxy="${no_proxy:-${NO_PROXY:-}}"; \
     apt-get update && apt-get install --no-install-recommends -y \
-      bash ca-certificates curl fd-find git gnupg jq kubernetes-client openssh-client openssl python3 ripgrep skopeo tar \
+      bash ca-certificates curl fd-find git gnupg jq openssh-client openssl python3 ripgrep tar \
     && rm -rf /var/lib/apt/lists/*
 
 COPY custom-ca.crt /tmp/custom-ca.crt
@@ -39,18 +39,7 @@ RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_prox
     && ln -sf "${PI_ROOT}/@earendil-works/pi-coding-agent/dist/bundle/cli.js" /usr/local/bin/pi \
     && chmod 0755 "${PI_ROOT}/@earendil-works/pi-coding-agent/dist/bundle/cli.js"
 
-ARG HELM_VERSION=v4.3.1
-RUN export http_proxy="${http_proxy:-${HTTP_PROXY:-}}" https_proxy="${https_proxy:-${HTTPS_PROXY:-}}" no_proxy="${no_proxy:-${NO_PROXY:-}}"; \
-    arch="$(dpkg --print-architecture)"; case "${HELM_VERSION}/${arch}" in \
-      v4.3.1/amd64) helm_arch=amd64; helm_sha256=0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b;; \
-      v4.3.1/arm64) helm_arch=arm64; helm_sha256=8cf8f66ecbc252ac8f7f06cca68aba88508ddfde3a6a34feb1678ad1694b4f88;; \
-      *) echo "unsupported Helm version/architecture: ${HELM_VERSION}/${arch}; add a verified checksum first" >&2; exit 1;; esac; \
-    curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-${helm_arch}.tar.gz" -o /tmp/helm.tar.gz && \
-    printf '%s  %s\n' "$helm_sha256" /tmp/helm.tar.gz | sha256sum -c - && \
-    tar -xzf /tmp/helm.tar.gz -C /tmp && install -m 0755 "/tmp/linux-${helm_arch}/helm" /usr/local/bin/helm && \
-    rm -rf /tmp/helm.tar.gz "/tmp/linux-${helm_arch}"
-
-RUN node --version && npm --version && pi --version && kubectl version --client && helm version --short && skopeo --version && ssh -V && bash --version | head -n 1
+RUN node --version && npm --version && pi --version && ssh -V && bash --version | head -n 1
 
 RUN ln -sf "$(command -v fdfind)" /usr/local/bin/fd
 
@@ -61,7 +50,7 @@ FROM builder-tools AS collector
 
 RUN mkdir -p /opt/runtime-rootfs && \
     /usr/local/bin/collect-runtime-deps.sh /opt/runtime-rootfs \
-      pi node npm npx bash python3 git ssh rg fdfind kubectl helm skopeo \
+      pi node npm npx bash python3 git ssh rg fdfind \
       /usr/lib/git-core/git-remote-http /usr/lib/git-core/git-remote-https \
       mkdir mktemp find grep cat head tail sed awk ls cp mv rm chmod wc sort cut env date \
       dirname basename readlink pwd sh

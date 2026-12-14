@@ -38,7 +38,6 @@ Pi’s own options include `--print`, `--mode json`, `--provider`, `--model`,
 | `--memory VALUE` | `4g` | Container memory limit |
 | `--cpus VALUE` | `4` | Container CPU limit |
 | `--pids-limit VALUE` | `256` | Maximum container processes/threads; positive integer |
-| `--kubeconfig FILE` | none | Explicitly mount this kubeconfig read-only |
 | `--ssh-agent` | off | Forward the host SSH agent for Git SSH authentication |
 
 Set `CONTAINER_ENGINE=docker` or `CONTAINER_ENGINE=podman`. Without it, Podman
@@ -58,22 +57,7 @@ The launcher stores Pi state below `~/.pi-container/state` and mounts it at
 - `~/.pi/agent/extensions/`, `skills/`, `prompts/`, and `themes/`
 - `~/.pi/agent/models-store.json`, `trust.json`, and `crashes.json`
 
-The entire host home directory is not mounted. Kubeconfig is **not mounted by
-default**, even when `~/.kube/config` or the host `KUBECONFIG` variable exists.
-To expose Kubernetes credentials explicitly:
-
-```sh
-pi-container --kubeconfig "$HOME/.kube/config"
-pi-container --kubeconfig ./cluster-config.yaml --version
-```
-
-The supplied file must exist and be readable. Relative paths are resolved from
-the current host directory; paths containing colons or commas are rejected.
-The file is mounted read-only at `/run/kubeconfig`, and the container receives
-`KUBECONFIG=/run/kubeconfig`. Only that file is mounted: external certificate/key
-files and host credential helper programs referenced by it are not included.
-Read-only access still allows Pi to read and use its credentials. The image
-includes `kubectl`, `helm`, and `skopeo`.
+The launcher does not mount the entire host home directory.
 
 For Git push/pull over SSH, opt in to forwarding the host SSH agent:
 
@@ -172,11 +156,9 @@ The default is the exact published Pi version `1.10.0`, Node 26 LTS, and the
 latest npm release. Builds install the latest available Node 26.x release from NodeSource.
 Pi currently requires Node `>=22.19.0`.
 
-Helm archives are verified against architecture-specific SHA-256 values pinned
-in `Dockerfile` before extraction. Changing Helm's version requires updating the
-reviewed checksums too. The Docker build context allows only the Dockerfile,
-bootstrap, dependency collector, and optional `custom-ca.crt`; keep that CA input
-a public certificate bundle, never a private key.
+The Docker build context allows only the Dockerfile, bootstrap, dependency
+collector, and optional `custom-ca.crt`; keep that CA input a public certificate
+bundle, never a private key.
 
 `make build-latest` queries the npm registry for the `latest` release of
 `@earendil-works/pi-coding-agent`, then builds `pi-container:latest` with that

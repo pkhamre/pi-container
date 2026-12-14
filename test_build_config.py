@@ -105,20 +105,6 @@ class BuildConfigTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIsNone(arguments, "lookup failure must not build the pinned version")
 
-    def test_helm_checksums_are_pinned_before_extraction(self):
-        version = re.search(r"^ARG HELM_VERSION=(.+)$", DOCKERFILE, re.MULTILINE)[1]
-        pins = re.findall(
-            r"(v[\d.]+)/(amd64|arm64)\) helm_arch=\w+; helm_sha256=([a-f0-9]{64});;",
-            DOCKERFILE,
-        )
-        self.assertEqual({(v, arch) for v, arch, _ in pins},
-                         {(version, "amd64"), (version, "arm64")})
-        helm = DOCKERFILE.split("ARG HELM_VERSION=")[1].split("RUN node --version")[0]
-        verification = 'printf \'%s  %s\\n\' "$helm_sha256" /tmp/helm.tar.gz | sha256sum -c - &&'
-        self.assertIn(verification, helm)
-        self.assertLess(helm.index(verification), helm.index("tar -xzf"))
-        self.assertIn("add a verified checksum first", helm)
-
     def test_build_context_is_allowlisted(self):
         patterns = [line for line in (REPO / ".dockerignore").read_text().splitlines()
                     if line and not line.startswith("#")]
